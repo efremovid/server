@@ -7,35 +7,19 @@ const app = express();
 app.use(cors({ origin: "http://localhost:5173", credentials: true }));
 app.use(bodyParser.json());
 
-const SECRET = "mysecretkey"; // меняй на сложный для продакшн
+const SECRET = "mysecretkey";
 
-// Временное хранение данных
-let users = [
-  { id: 1, email: "ivan@mail.com", password: "123456", name: "Ivan" }
-];
-let tasks = [
-  {
-    id: 1,
-    userId: 1,
-    organizationName: "ООО СтройГеоПроект",
-    responsiblePerson: "Иванов Петр Сергеевич",
-    responsiblePhone: "+7 (903) 111-22-33",
-    workType: "Топографическая съемка",
-    workAddress: "Московская обл., г. Химки, ул. Строителей, д. 15",
-    date: "2024-12-15",
-    time: "10:00",
-    status: "pending",
-    statusName: "Ожидает подтверждения",
-    comments: "Подъезд со стороны улицы Строителей",
-    createdAt: "2024-12-10T09:30:00Z"
-  }
-];
+// Данные в памяти
+let users = [];
+let tasks = [];
 
 // ======== AUTH ========
 
 // Register
 app.post("/register", (req, res) => {
   const { email, password, name } = req.body;
+  if (!email || !password || !name) return res.status(400).json({ error: "Missing fields" });
+
   if (users.find(u => u.email === email))
     return res.status(400).json({ error: "User already exists" });
 
@@ -54,7 +38,7 @@ app.post("/login", (req, res) => {
   if (!user) return res.status(401).json({ error: "Invalid credentials" });
 
   const token = jwt.sign({ sub: user.id }, SECRET, { expiresIn: "1h" });
-  res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
+  res.json({ token, user: { id: user.id, email, name: user.name } });
 });
 
 // ======== PROFILE ========
@@ -85,9 +69,15 @@ app.get("/tasks", (req, res) => {
 
 app.post("/tasks", (req, res) => {
   const task = req.body;
+  if (!task.userId) return res.status(400).json({ error: "Missing userId" });
   task.id = tasks.length ? Math.max(...tasks.map(t => t.id)) + 1 : 1;
   tasks.push(task);
   res.json(task);
+});
+
+// ======== ROOT ROUTE ========
+app.get("/", (req, res) => {
+  res.json({ users, tasks, profile: null });
 });
 
 // ======== START SERVER ========
