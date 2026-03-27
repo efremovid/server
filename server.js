@@ -54,7 +54,7 @@ app.post("/login", (req, res) => {
   res.json({ token, user: userWithoutPassword });
 });
 
-// ======== USERS ========
+// ======== PROFILE ========
 app.get("/profile", authMiddleware, (req, res) => {
   const user = users.find(u => u.id === req.userId);
   if (!user) return res.status(404).json({ error: "User not found" });
@@ -62,6 +62,7 @@ app.get("/profile", authMiddleware, (req, res) => {
   res.json(userWithoutPassword);
 });
 
+// ======== USERS ========
 app.get("/users/:id", (req, res) => {
   const id = parseInt(req.params.id, 10);
   const user = users.find(u => u.id === id);
@@ -71,11 +72,8 @@ app.get("/users/:id", (req, res) => {
 });
 
 // ======== TASKS ========
-
-// Allowed statuses
 const STATUSES = ["отправлено", "в работе", "отклонено", "выполнено"];
 
-// Create task
 app.post("/tasks", authMiddleware, (req, res) => {
   const task = { ...req.body };
   if (!task.userId) task.userId = req.userId;
@@ -87,15 +85,12 @@ app.post("/tasks", authMiddleware, (req, res) => {
   res.json(task);
 });
 
-// Get tasks with filters and pagination
 app.get("/tasks", (req, res) => {
   let result = [...tasks];
 
   const { userId, organizationName, fio, dateFrom, dateTo, page = 1, limit = 10 } = req.query;
 
-  if (userId) {
-    result = result.filter(t => t.userId == userId);
-  }
+  if (userId) result = result.filter(t => t.userId == userId);
 
   if (organizationName) {
     result = result.filter(t => {
@@ -113,15 +108,9 @@ app.get("/tasks", (req, res) => {
     });
   }
 
-  if (dateFrom) {
-    result = result.filter(t => new Date(t.createdAt) >= new Date(dateFrom));
-  }
+  if (dateFrom) result = result.filter(t => new Date(t.createdAt) >= new Date(dateFrom));
+  if (dateTo) result = result.filter(t => new Date(t.createdAt) <= new Date(dateTo));
 
-  if (dateTo) {
-    result = result.filter(t => new Date(t.createdAt) <= new Date(dateTo));
-  }
-
-  // Pagination
   const pageNum = parseInt(page, 10);
   const lim = parseInt(limit, 10);
   const start = (pageNum - 1) * lim;
@@ -136,7 +125,6 @@ app.get("/tasks", (req, res) => {
   });
 });
 
-// Get task by ID
 app.get("/tasks/:id", (req, res) => {
   const id = parseInt(req.params.id, 10);
   const task = tasks.find(t => t.id === id);
@@ -144,7 +132,6 @@ app.get("/tasks/:id", (req, res) => {
   res.json(task);
 });
 
-// PUT task
 app.put("/tasks/:id", authMiddleware, (req, res) => {
   const id = parseInt(req.params.id, 10);
   const idx = tasks.findIndex(t => t.id === id);
@@ -158,7 +145,6 @@ app.put("/tasks/:id", authMiddleware, (req, res) => {
   res.json(tasks[idx]);
 });
 
-// PATCH task
 app.patch("/tasks/:id", authMiddleware, (req, res) => {
   const id = parseInt(req.params.id, 10);
   const idx = tasks.findIndex(t => t.id === id);
@@ -172,7 +158,6 @@ app.patch("/tasks/:id", authMiddleware, (req, res) => {
   res.json(tasks[idx]);
 });
 
-// DELETE task
 app.delete("/tasks/:id", authMiddleware, (req, res) => {
   const id = parseInt(req.params.id, 10);
   const idx = tasks.findIndex(t => t.id === id);
@@ -183,9 +168,27 @@ app.delete("/tasks/:id", authMiddleware, (req, res) => {
   res.json(deleted[0]);
 });
 
-// Root
+// ======== ROOT ========
 app.get("/", (req, res) => {
-  res.json({ users: users.map(u => ({ ...u, password: undefined })), tasks });
+  let profile = null;
+  const auth = req.headers.authorization;
+  if (auth) {
+    try {
+      const token = auth.split(" ")[1];
+      const payload = jwt.verify(token, SECRET);
+      const user = users.find(u => u.id === payload.sub);
+      if (user) {
+        const { password: _, ...userWithoutPassword } = user;
+        profile = userWithoutPassword;
+      }
+    } catch {}
+  }
+
+  res.json({
+    users: users.map(u => ({ ...u, password: undefined })),
+    tasks,
+    profile
+  });
 });
 
 const PORT = process.env.PORT || 3000;
