@@ -13,7 +13,7 @@ let users = [];
 let tasks = [];
 
 // ======== HELPERS ========
-const generateToken = (id) => jwt.sign({ sub: id }, SECRET, { expiresIn: "1h" });
+const generateToken = (id) => jwt.sign({ sub: id }, SECRET, { expiresIn: "24h" });
 
 const authMiddleware = (req, res, next) => {
   const auth = req.headers.authorization;
